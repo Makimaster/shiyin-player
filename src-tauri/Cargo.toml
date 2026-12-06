@@ -1,0 +1,24 @@
+[package]
+name = "shiyin-player"
+version = "0.1.0"
+description = "拾音 Shiyin Player — 拾取声音，共鸣于心"
+authors = ["Shiyin Dev Team"]
+edition = "2021"
+
+[lib]
+name = "shiyin_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+dirs = "6"
+uuid = { version = "1", features = ["v4"] }

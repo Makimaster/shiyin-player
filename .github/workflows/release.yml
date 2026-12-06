@@ -1,0 +1,148 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 校验 tag、三处版本和签名配置
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npm run release:preflight -- "$GITHUB_REF_NAME" --signed
+  test:
+    needs: preflight
+    uses: ./.github/workflows/test.yml
+    secrets: inherit
+  build:
+    needs: [preflight, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            bundle: msi,nsis
+          - name: linux-x64
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            bundle: deb,appimage
+          - name: macos-arm64
+            os: macos-15
+            rust_target: aarch64-apple-darwin
+            bundle: app,dmg
+    runs-on: ${{ matrix.os }}
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+      TAURI_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+      VITE_TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+      VITE_TAURI_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - name: 安装 Linux Tauri 系统依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: 写入带签名的 Tauri 发布配置
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          const config = {
+            plugins: { updater: {
+              pubkey: process.env.TAURI_UPDATER_PUBLIC_KEY,
+              endpoints: [process.env.TAURI_UPDATER_ENDPOINT],
+            } },
+            bundle: { createUpdaterArtifacts: true },
+          };
+          writeFileSync('src-tauri/tauri.release.conf.json', JSON.stringify(config));
+          JS
+      - name: 构建带 updater artifacts 的安装包
+        run: npm run tauri -- build --target ${{ matrix.rust_target }} --bundles ${{ matrix.bundle }} --config src-tauri/tauri.release.conf.json
+      - name: 检查签名和安装包产物
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="src-tauri/target/${{ matrix.rust_target }}/release/bundle"
+          test -d "$dir" || { echo "缺少 bundle 目录" >&2; exit 1; }
+          find "$dir" -type f \( -name '*.sig' -o -name '*.msi' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.exe' \) -print -quit | grep -q . || { echo '签名或安装包 artifact 缺失' >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: src-tauri/target/${{ matrix.rust_target }}/release/bundle
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+      - name: 生成并验证更新清单
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+          import { basename, join } from 'node:path';
+          const assets = 'release-assets';
+          const { GITHUB_REPOSITORY: repository, GITHUB_REF_NAME: tag } = process.env;
+          const version = tag.slice(1);
+          const signatures = readdirSync(assets, { recursive: true })
+            .filter((file) => file.endsWith('.sig')).sort();
+          const platforms = {};
+          const required = {
+            'windows-x86_64': '.exe',
+            'linux-x86_64': '.appimage',
+            'darwin-aarch64': '.app.tar.gz',
+          };
+          for (const [platform, suffix] of Object.entries(required)) {
+            const signature = signatures.find((file) => file.toLowerCase().endsWith(`${suffix}.sig`));
+            if (!signature || !existsSync(join(assets, signature.slice(0, -4)))) {
+              throw new Error(`缺少平台 updater 签名 artifact: ${platform}`);
+            }
+            const filename = basename(signature, '.sig');
+            platforms[platform] = {
+              signature: readFileSync(join(assets, signature), 'utf8').trim(),
+              url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(filename)}`,
+            };
+          }
+          writeFileSync(join(assets, 'latest.json'), JSON.stringify({
+            version, notes: `Shiyin Player ${version}`, platforms,
+          }, null, 2) + '\n');
+          JS
+          npm run release:preflight -- "$GITHUB_REF_NAME" --artifacts release-assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: release-assets/**

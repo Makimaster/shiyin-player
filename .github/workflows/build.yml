@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  build:
+    needs: test
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            bundle: msi,nsis
+            artifact_extensions: msi exe
+          - name: linux-x64
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            bundle: deb,appimage
+            artifact_extensions: deb AppImage
+          - name: macos-arm64
+            os: macos-15
+            rust_target: aarch64-apple-darwin
+            bundle: app,dmg
+            artifact_extensions: dmg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - name: 安装 Linux Tauri 系统依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: Tauri 三平台安装包构建
+        run: npm run tauri -- build --target ${{ matrix.rust_target }} --bundles ${{ matrix.bundle }}
+      - name: 检查安装包产物
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_dir="src-tauri/target/${{ matrix.rust_target }}/release/bundle"
+          test -d "$bundle_dir" || { echo "缺少 bundle 目录: $bundle_dir" >&2; exit 1; }
+          for extension in ${{ matrix.artifact_extensions }}; do
+            find "$bundle_dir" -type f -iname "*.$extension" -print -quit | grep -q . || { echo "缺少预期安装包: $extension" >&2; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiyin-${{ matrix.name }}
+          path: src-tauri/target/${{ matrix.rust_target }}/release/bundle
+          if-no-files-found: error

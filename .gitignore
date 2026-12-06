@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.local
+*.tsbuildinfo
+.vscode/
+.idea/
+*.log
+# Claude Code 本地配置（敏感/机器相关，不提交）
+.claude/
+# 其他 AI 工具自动生成的规范文件
+.agents/
+.codex/
+.codex-*/
+.codex-*.log
+# Rust 编译缓存
+src-tauri/target/
