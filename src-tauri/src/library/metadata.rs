@@ -213,9 +213,13 @@ pub(crate) fn image_extension(data: &[u8]) -> Option<&'static str> {
     if data.get(4..8) == Some(b"ftyp") && data.len() >= 16 {
         let len = u32::from_be_bytes(data[..4].try_into().ok()?) as usize;
         if data.get(8..12).is_some_and(is_avif_brand)
-            || data
-                .get(16..len)
-                .is_some_and(|brands| brands.chunks_exact(4).any(is_avif_brand))
+            || data.get(16..len).is_some_and(|brands| {
+                brands
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|brand| is_avif_brand(brand))
+            })
         {
             return Some("avif");
         }
