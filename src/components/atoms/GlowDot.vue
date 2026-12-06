@@ -2,19 +2,22 @@
 const props = withDefaults(defineProps<{
   color?: "primary" | "error" | "amber";
   size?: number;
+  pulse?: boolean;
 }>(), {
   color: "primary",
-  size: 8,
+  size: 6,
+  pulse: true,
 });
 </script>
 
 <template>
   <span
-    class="inline-block rounded-full animate-[pulse-dot_2.4s_ease-in-out_infinite]"
+    class="inline-block shrink-0 rounded-full"
     :class="{
-      'bg-holo-mint shadow-[0_0_6px_rgba(111,238,225,0.6)]': props.color === 'primary',
-      'bg-holo-error shadow-[0_0_6px_rgba(255,107,107,0.6)]': props.color === 'error',
-      'bg-holo-amber shadow-[0_0_6px_rgba(255,217,61,0.6)]': props.color === 'amber',
+      'animate-[pulse-dot_2.4s_ease-in-out_infinite]': props.pulse,
+      'bg-holo-mint shadow-[0_0_8px_rgba(74,212,180,0.55)]': props.color === 'primary',
+      'bg-holo-error shadow-[0_0_8px_rgba(240,113,120,0.55)]': props.color === 'error',
+      'bg-holo-amber shadow-[0_0_8px_rgba(232,184,90,0.55)]': props.color === 'amber',
     }"
     :style="{ width: `${props.size}px`, height: `${props.size}px` }"
   />

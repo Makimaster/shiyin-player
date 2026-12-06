@@ -8,12 +8,11 @@ export interface FavEntry {
   id: string;
   title: string;
   author: string;
-  url: string;
   source: string;
 }
 
 function _entryFromTrack(t: Track): FavEntry {
-  return { id: t.id, title: t.title || "", author: t.author || "", url: t.url || "", source: (t as any).source || "local" };
+  return { id: t.id, title: t.title || "", author: t.author || "", source: t.source };
 }
 
 function _load(): FavEntry[] {
@@ -24,8 +23,8 @@ function _load(): FavEntry[] {
     // 兼容旧的纯字符串数组
     return parsed.map((x: any) =>
       typeof x === "string"
-        ? { id: x, title: "", author: "", url: "", source: "local" }
-        : x,
+        ? { id: x, title: "", author: "", source: "local" }
+        : { id: x.id, title: x.title ?? "", author: x.author ?? "", source: x.source ?? "local" },
     );
   } catch {
     return [];

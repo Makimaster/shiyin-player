@@ -1,56 +1,103 @@
 @import "tailwindcss";
 
 /* ================================================================
-   Shiyin Player — Design Tokens & Global Styles
+   Shiyin Player v2.0 — Obsidian Studio Design System
+   Precision dark audio instrument aesthetic (Apple Music × Linear × Raycast × Magpie)
    ================================================================ */
 
-/* ── CSS Variables ─────────────────────────────────────── */
 :root {
-  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
   --font-pixel: "Press Start 2P", monospace;
 
-  --color-aurora-indigo: #6366f1;
-  --color-aurora-violet: #8b5cf6;
-  --color-aurora-pink: #ec4899;
-  --color-aurora-cyan: #22d3ee;
+  /* ── Surface Hierarchy ─────────────────────────────────── */
+  --surface-canvas: #090b10;
+  --surface-base: #0d1018;
+  --surface-panel: rgba(16, 20, 29, 0.78);
+  --surface-panel-strong: rgba(18, 22, 33, 0.88);
+  --surface-elevated: #151a26;
+  --surface-card: rgba(255, 255, 255, 0.036);
+  --surface-card-hover: rgba(255, 255, 255, 0.068);
+  --surface-input: rgba(9, 12, 18, 0.72);
 
-  --color-holo-mint: #6feee1;
-  --color-holo-glow: #8fffe8;
-  --color-holo-error: #ff6b6b;
-  --color-holo-amber: #ffd93d;
+  /* ── Borders & Highlights ──────────────────────────────── */
+  --border-subtle: rgba(255, 255, 255, 0.065);
+  --border-default: rgba(255, 255, 255, 0.105);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --highlight-top: rgba(255, 255, 255, 0.065);
 
-  --color-bg-deep: #060a14;
-  --color-bg-base: #0a101e;
-  --color-bg-elevated: #10182a;
-  --color-bg-surface: #162036;
+  /* ── Primary Accent (Acoustic Jade) ────────────────────── */
+  --accent: #4ad4b4;
+  --accent-soft: #7de7ce;
+  --accent-bright: #aef5e4;
+  --accent-dim: rgba(74, 212, 180, 0.13);
+  --accent-dim-hover: rgba(74, 212, 180, 0.21);
+  --accent-border: rgba(74, 212, 180, 0.34);
+  --accent-fg: #071d18;
 
-  --color-fg-primary: rgb(240, 244, 255);
-  --color-fg-secondary: rgb(190, 200, 225);
-  --color-fg-muted: rgb(130, 145, 175);
+  /* ── Ambient & Semantic Tones ──────────────────────────── */
+  --ambient-indigo: #5b73e8;
+  --ambient-violet: #7c6ce6;
+  --color-danger: #f07178;
+  --color-danger-dim: rgba(240, 113, 120, 0.14);
+  --color-warning: #e8b85a;
+  --color-warning-dim: rgba(232, 184, 90, 0.14);
+  --color-info: #7aa2f7;
+  --color-info-dim: rgba(122, 162, 247, 0.14);
+
+  /* ── Typography Colors ─────────────────────────────────── */
+  --fg-primary: #edf1f7;
+  --fg-secondary: #9da8bc;
+  --fg-muted: #68748a;
+
+  /* ── Legacy Token Aliases (compatibility) ──────────────── */
+  --color-bg-deep: var(--surface-canvas);
+  --color-bg-base: var(--surface-base);
+  --color-bg-elevated: var(--surface-elevated);
+  --color-bg-surface: #1b2232;
+  --color-holo-mint: var(--accent);
+  --color-holo-glow: var(--accent-soft);
+  --color-holo-error: var(--color-danger);
+  --color-holo-amber: var(--color-warning);
+  --color-aurora-indigo: var(--ambient-indigo);
+  --color-aurora-violet: var(--ambient-violet);
+  --color-aurora-pink: #d96b98;
+  --color-aurora-cyan: var(--accent);
+  --color-fg-primary: var(--fg-primary);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+
+  /* ── Radii & Motion ────────────────────────────────────── */
+  --radius-panel: 14px;
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-panel: 0 12px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 var(--highlight-top);
+  --shadow-popover: 0 18px 48px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @theme {
-  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
   --font-pixel: "Press Start 2P", monospace;
 
-  --color-aurora-indigo: #6366f1;
-  --color-aurora-violet: #8b5cf6;
-  --color-aurora-pink: #ec4899;
-  --color-aurora-cyan: #22d3ee;
-  --color-holo-mint: #6feee1;
-  --color-holo-glow: #8fffe8;
-  --color-holo-error: #ff6b6b;
-  --color-holo-amber: #ffd93d;
-  --color-fg-primary: rgb(240, 244, 255);
-  --color-fg-secondary: rgb(190, 200, 225);
-  --color-fg-muted: rgb(130, 145, 175);
+  --color-aurora-indigo: #5b73e8;
+  --color-aurora-violet: #7c6ce6;
+  --color-aurora-pink: #d96b98;
+  --color-aurora-cyan: #4ad4b4;
+  --color-holo-mint: #4ad4b4;
+  --color-holo-glow: #7de7ce;
+  --color-holo-error: #f07178;
+  --color-holo-amber: #e8b85a;
+  --color-bg-deep: #090b10;
+  --color-fg-primary: #edf1f7;
+  --color-fg-secondary: #9da8bc;
+  --color-fg-muted: #68748a;
 }
 
-/* ── Base ──────────────────────────────────────────────── */
+/* ── Base Reset ────────────────────────────────────────── */
 *,
 *::before,
 *::after {
@@ -63,10 +110,11 @@ body {
   padding: 0;
   overflow: hidden;
   font-family: var(--font-sans);
-  background: var(--color-bg-deep);
-  color: var(--color-fg-primary);
+  background: var(--surface-canvas);
+  color: var(--fg-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 #app {
@@ -75,120 +123,53 @@ body {
   overflow: hidden;
 }
 
-/* ── Glass Panels ──────────────────────────────────────── */
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* ── Glass & Studio Surfaces ───────────────────────────── */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(20px) saturate(160%);
-  border-radius: 12px;
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(21, 26, 38, 0.80) 0%, rgba(14, 18, 26, 0.78) 100%);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(22px) saturate(140%);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
 }
 
 .glass-panel-strong {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(32px) saturate(180%);
-  border-radius: 14px;
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(23, 28, 41, 0.90) 0%, rgba(15, 19, 29, 0.88) 100%);
+  border: 1px solid var(--border-default);
+  backdrop-filter: blur(28px) saturate(150%);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
 }
 
 .glass-bar {
-  background: rgba(10, 16, 30, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px) saturate(140%);
+  background: rgba(12, 15, 22, 0.78);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  color: var(--color-fg-primary);
-  padding: 8px 12px;
-  font-size: 14px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  background: var(--surface-input);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  color: var(--fg-primary);
+  transition: border-color 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), background-color 0.18s var(--ease-out);
   outline: none;
 }
 
+.glass-input:focus-within,
 .glass-input:focus {
-  border-color: var(--color-holo-mint);
-  box-shadow: 0 0 0 3px rgba(111, 238, 225, 0.1);
-}
-
-/* ── Hologram Effects ──────────────────────────────────── */
-.hologram {
-  filter:
-    drop-shadow(0 0 4px rgba(111, 238, 225, 0.6))
-    drop-shadow(0 0 12px rgba(111, 238, 225, 0.3))
-    drop-shadow(0 0 24px rgba(111, 238, 225, 0.12));
-  text-shadow:
-    0 0 8px var(--color-holo-mint),
-    0 0 20px rgba(111, 238, 225, 0.5),
-    0 0 40px rgba(111, 238, 225, 0.2),
-    2px 0 2px rgba(255, 100, 100, 0.3),
-    -1px 0 2px rgba(100, 150, 255, 0.3);
-}
-
-.hologram-clock {
-  font-family: var(--font-pixel);
-  color: var(--color-holo-glow);
-  background:
-    linear-gradient(
-      135deg,
-      rgba(111, 238, 225, 0.04) 0%,
-      rgba(111, 238, 225, 0.01) 50%,
-      rgba(100, 200, 255, 0.04) 100%
-    );
-  border: 1px solid rgba(111, 238, 225, 0.15);
-  backdrop-filter: blur(12px);
-  border-radius: 8px;
-  padding: 16px 24px;
-  animation: hologram-flicker 4s ease-in-out infinite;
-}
-
-.hologram-crab {
-  filter:
-    drop-shadow(0 0 3px rgba(111, 238, 225, 0.7))
-    drop-shadow(0 0 8px rgba(111, 238, 225, 0.35));
-  transition: filter 0.3s;
-}
-
-.hologram-crab.playing {
-  filter:
-    drop-shadow(0 0 6px rgba(111, 238, 225, 0.9))
-    drop-shadow(0 0 16px rgba(111, 238, 225, 0.5))
-    drop-shadow(0 0 30px rgba(111, 238, 225, 0.2));
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px rgba(74, 212, 180, 0.10);
 }
 
 /* ── Animations ────────────────────────────────────────── */
-@keyframes hologram-flicker {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.92;
-  }
-  52% {
-    opacity: 0.97;
-  }
-  54% {
-    opacity: 1;
-  }
-}
-
-@keyframes dm-scroll {
-  from {
-    transform: translateX(100vw);
-  }
-  to {
-    transform: translateX(-120%);
-  }
-}
-
 @keyframes disc-spin {
   from {
     transform: rotate(0deg);
@@ -200,88 +181,70 @@ body {
 
 @keyframes pulse-dot {
   0%,
-  80%,
   100% {
-    opacity: 0.3;
-    transform: scale(1);
+    opacity: 0.45;
+    transform: scale(0.92);
   }
-  40% {
+  50% {
     opacity: 1;
-    transform: scale(1.3);
+    transform: scale(1.12);
   }
 }
 
-@keyframes spectrum-bounce {
+@keyframes eq-bar {
   0%,
   100% {
-    transform: scaleY(0.3);
+    transform: scaleY(0.28);
   }
   50% {
     transform: scaleY(1);
   }
 }
 
-/* ── Scrollbar ─────────────────────────────────────────── */
-.thin-scroll::-webkit-scrollbar {
-  width: 6px;
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Dark Slim Scrollbar ───────────────────────────────── */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
 .thin-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
 }
+
 .thin-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(148, 163, 184, 0.42);
 }
 
 /* ── Selection ─────────────────────────────────────────── */
 ::selection {
-  background: rgba(111, 238, 225, 0.3);
+  background: rgba(74, 212, 180, 0.26);
   color: #fff;
-}
-
-/* ── Dot Matrix Background (for Aura terminal panels) ──── */
-.dot-matrix-bg {
-  background-image: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.06) 1px,
-    transparent 1px
-  );
-  background-size: 24px 24px;
-}
-
-/* ── Aurora Gradient Background ────────────────────────── */
-.aurora-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 80% 60% at 30% 20%,
-      rgba(99, 102, 241, 0.12) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      ellipse 70% 50% at 70% 30%,
-      rgba(139, 92, 246, 0.1) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      ellipse 60% 50% at 50% 70%,
-      rgba(236, 72, 153, 0.08) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      ellipse 50% 50% at 80% 80%,
-      rgba(34, 211, 238, 0.06) 0%,
-      transparent 50%
-    ),
-    linear-gradient(
-      180deg,
-      var(--color-bg-deep) 0%,
-      var(--color-bg-base) 100%
-    );
 }

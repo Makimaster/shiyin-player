@@ -1,109 +1,141 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { computed } from "vue";
 import { usePlayerStore } from "@/stores/player";
 
-const playerStore = usePlayerStore();
+const player = usePlayerStore();
+const duration = computed(() => (Number.isFinite(player.duration) ? Math.max(0, player.duration) : 0));
+const elapsed = computed(() => Math.max(0, Math.min(player.progress || 0, duration.value)));
+const percent = computed(() => (duration.value ? (elapsed.value / duration.value) * 100 : 0));
 
-const seekBarRef = ref<HTMLElement | null>(null);
-const isDragging = ref(false);
-
-/** 进度百分比 */
-const percent = computed(() => {
-  const dur = playerStore.duration || 1;
-  return Math.min(100, (playerStore.progress / dur) * 100);
-});
-
-/** 格式化时间为 m:ss */
-function fmtTime(sec: number): string {
-  if (!isFinite(sec) || sec < 0) return "0:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
+function formatTime(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
-/** 处理进度条点击 */
-function onSeekBarClick(e: MouseEvent) {
-  const el = seekBarRef.value;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  playerStore.seek(ratio * (playerStore.duration || 0));
-}
-
-/** 拖拽开始 */
-function onSeekMouseDown(e: MouseEvent) {
-  isDragging.value = true;
-  onSeekBarClick(e);
-  window.addEventListener("mousemove", onSeekMouseMove);
-  window.addEventListener("mouseup", onSeekMouseUp);
-}
-
-function onSeekMouseMove(e: MouseEvent) {
-  if (!isDragging.value) return;
-  onSeekBarClick(e);
-}
-
-function onSeekMouseUp() {
-  isDragging.value = false;
-  window.removeEventListener("mousemove", onSeekMouseMove);
-  window.removeEventListener("mouseup", onSeekMouseUp);
+function seekBy(delta: number) {
+  player.seek(Math.max(0, Math.min(elapsed.value + delta, duration.value)));
 }
 </script>
 
 <template>
-  <div class="flex items-center gap-2 w-full">
-    <!-- 已播放时间 -->
-    <span class="text-[10px] text-fg-muted font-mono w-10 text-right tabular-nums">
-      {{ fmtTime(playerStore.progress) }}
-    </span>
-
-    <!-- 进度条 -->
-    <div
-      ref="seekBarRef"
-      class="flex-1 h-1.5 rounded-full bg-white/10 cursor-pointer relative group"
-      role="slider"
-      :aria-valuenow="Math.round(playerStore.progress)"
-      :aria-valuemin="0"
-      :aria-valuemax="Math.round(playerStore.duration || 0)"
-      @mousedown="onSeekMouseDown"
-    >
-      <!-- 已播放进度 -->
-      <div
-        class="absolute inset-y-0 left-0 rounded-full
-               bg-gradient-to-r from-aurora-indigo via-aurora-violet to-holo-mint
-               shadow-sm shadow-holo-mint/30 transition-[width] duration-75"
-        :style="{ width: `${percent}%` }"
-      />
-
-      <!-- 拖拽手柄（hover 可见） -->
-      <div
-        class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white
-               shadow-lg shadow-white/30 opacity-0 group-hover:opacity-100
-               transition-opacity"
-        :style="{ left: `calc(${percent}% - 6px)` }"
-      />
-
-      <!-- 螃蟹图标（播放时全息发光） -->
-      <div
-        class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2
-               transition-all duration-300 pointer-events-none"
-        :class="playerStore.isPlaying ? 'hologram-crab playing' : 'hologram-crab'"
-        :style="{ left: `calc(${percent}% )` }"
-      >
-        <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor">
-          <rect x="2" y="3" width="3" height="2" rx="0.5"/>
-          <rect x="11" y="3" width="3" height="2" rx="0.5"/>
-          <rect x="1" y="6" width="14" height="3" rx="1"/>
-          <rect x="4" y="9" width="2" height="3" rx="0.5"/>
-          <rect x="10" y="9" width="2" height="3" rx="0.5"/>
-          <rect x="7" y="5" width="2" height="1" rx="0.5"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- 总时长 -->
-    <span class="text-[10px] text-fg-muted font-mono w-10 tabular-nums">
-      {{ fmtTime(playerStore.duration) }}
-    </span>
+  <div class="seek-row">
+    <span class="time-label text-right">{{ formatTime(elapsed) }}</span>
+    <input
+      class="seek-slider"
+      type="range"
+      min="0"
+      :max="duration"
+      step="0.01"
+      :value="elapsed"
+      :disabled="!duration"
+      aria-label="播放进度"
+      :aria-valuetext="`${formatTime(elapsed)} / ${formatTime(duration)}`"
+      :style="{ '--played': `${percent}%` }"
+      @input="player.seek(($event.target as HTMLInputElement).valueAsNumber)"
+      @keydown.left.prevent="seekBy(-5)"
+      @keydown.right.prevent="seekBy(5)"
+    />
+    <span class="time-label">{{ formatTime(duration) }}</span>
   </div>
 </template>
+
+<style scoped>
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.time-label {
+  min-width: 36px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  user-select: none;
+}
+
+.seek-slider {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  cursor: pointer;
+  background: transparent;
+}
+
+.seek-slider:disabled {
+  cursor: default;
+}
+
+.seek-slider:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.seek-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent-soft) var(--played),
+    rgba(255, 255, 255, 0.11) var(--played),
+    rgba(255, 255, 255, 0.11) 100%
+  );
+  transition: height 0.15s var(--ease-out);
+}
+
+.seek-slider:hover:not(:disabled)::-webkit-slider-runnable-track {
+  height: 5px;
+}
+
+.seek-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent-soft) var(--played),
+    rgba(255, 255, 255, 0.11) var(--played),
+    rgba(255, 255, 255, 0.11) 100%
+  );
+}
+
+.seek-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #f5fbff;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 3px rgba(74, 212, 180, 0.16), 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+
+.seek-slider:hover:not(:disabled)::-webkit-slider-thumb,
+.seek-slider:focus-visible:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.24);
+  margin-top: -2.5px;
+  box-shadow: 0 0 0 4px rgba(74, 212, 180, 0.24), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.seek-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: #f5fbff;
+  box-shadow: 0 0 0 3px rgba(74, 212, 180, 0.16);
+}
+
+.seek-slider:disabled::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.seek-slider:disabled::-moz-range-thumb {
+  opacity: 0;
+}
+</style>

@@ -8,6 +8,5 @@ describe("CommandInput", () => {
     const textarea = wrapper.get("textarea");
 
     expect(textarea.attributes("style") || "").not.toContain("caret-color: transparent");
-    expect(wrapper.findComponent({ name: "BlockCursor" }).exists()).toBe(false);
   });
 });

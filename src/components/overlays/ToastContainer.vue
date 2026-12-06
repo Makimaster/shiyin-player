@@ -1,59 +1,53 @@
 <script setup lang="ts">
-/**
- * Toast 通知容器 — z-50 覆盖层
- *
- * 玻璃拟态通知气泡，四种类型（成功/错误/警告/信息），
- * 从右上角滑入，带自动关闭倒计时。
- */
 import { useToastStore } from "@/stores/toast";
 
 const toastStore = useToastStore();
-
-/** 类型→样式映射 */
-const typeStyles: Record<string, string> = {
-  success: "border-holo-mint/30 bg-holo-mint/10 text-holo-mint",
-  error: "border-holo-error/30 bg-holo-error/10 text-holo-error",
-  warning: "border-amber-400/30 bg-amber-400/10 text-amber-400",
-  info: "border-aurora-indigo/30 bg-aurora-indigo/10 text-aurora-indigo",
-};
-
-/** 类型→图标 */
-const typeIcons: Record<string, string> = {
-  success: "✓",
-  error: "✕",
-  warning: "!",
-  info: "ℹ",
-};
 </script>
 
 <template>
-  <div class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[360px]">
+  <div class="toast-stack" role="status" aria-live="polite">
     <TransitionGroup name="toast">
       <div
         v-for="toast in toastStore.toasts"
         :key="toast.id"
-        class="pointer-events-auto glass-panel-strong px-4 py-2.5 shadow-xl
-               border flex items-start gap-2.5 text-sm cursor-pointer
-               animate-[slide-in-right_0.3s_ease-out]"
-        :class="typeStyles[toast.type]"
+        class="toast-item glass-panel-strong"
+        :class="`is-${toast.type}`"
         @click="toastStore.remove(toast.id)"
       >
-        <!-- 图标 -->
-        <span class="font-mono text-base leading-none mt-0.5 flex-shrink-0">
-          {{ typeIcons[toast.type] }}
+        <span class="toast-icon" aria-hidden="true">
+          <!-- success -->
+          <svg v-if="toast.type === 'success'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M5.5 8.2 7.2 9.9 10.8 6.2" />
+          </svg>
+          <!-- error -->
+          <svg v-else-if="toast.type === 'error'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="8" r="6" />
+            <path d="m6 6 4 4M10 6l-4 4" />
+          </svg>
+          <!-- warning -->
+          <svg v-else-if="toast.type === 'warning'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 2.6 14 13H2L8 2.6Z" />
+            <path d="M8 6.4v3M8 11.3h.01" />
+          </svg>
+          <!-- info -->
+          <svg v-else viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 7.2v3.3M8 5.3h.01" />
+          </svg>
         </span>
 
-        <!-- 消息内容 -->
-        <span class="flex-1 break-words text-xs leading-relaxed">
-          {{ toast.message }}
-        </span>
+        <span class="toast-msg">{{ toast.message }}</span>
 
-        <!-- 关闭按钮 -->
         <button
-          class="flex-shrink-0 opacity-50 hover:opacity-100 text-xs leading-none"
+          type="button"
+          class="toast-close"
+          aria-label="关闭通知"
           @click.stop="toastStore.remove(toast.id)"
         >
-          ✕
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 5l6 6M11 5l-6 6" />
+          </svg>
         </button>
       </div>
     </TransitionGroup>
@@ -61,27 +55,109 @@ const typeIcons: Record<string, string> = {
 </template>
 
 <style scoped>
-.toast-enter-active,
-.toast-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-enter-from {
-  opacity: 0;
-  transform: translateX(100px);
-}
-.toast-leave-to {
-  opacity: 0;
-  transform: translateX(100px);
+.toast-stack {
+  position: fixed;
+  top: 54px;
+  right: 14px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
+  pointer-events: none;
 }
 
-@keyframes slide-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(80px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.toast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(16, 20, 30, 0.94);
+  border: 1px solid var(--border-default);
+  cursor: pointer;
+}
+
+.toast-item.is-success {
+  border-color: rgba(74, 212, 180, 0.34);
+}
+.toast-item.is-success .toast-icon {
+  color: var(--accent);
+}
+
+.toast-item.is-error {
+  border-color: rgba(240, 113, 120, 0.36);
+}
+.toast-item.is-error .toast-icon {
+  color: var(--color-danger);
+}
+
+.toast-item.is-warning {
+  border-color: rgba(232, 184, 90, 0.36);
+}
+.toast-item.is-warning .toast-icon {
+  color: var(--color-warning);
+}
+
+.toast-item.is-info {
+  border-color: rgba(122, 162, 247, 0.34);
+}
+.toast-item.is-info .toast-icon {
+  color: var(--color-info);
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.toast-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.toast-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-primary);
+  word-break: break-word;
+}
+
+.toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--fg-muted);
+  flex-shrink: 0;
+  transition: color 0.14s, background-color 0.14s;
+}
+
+.toast-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.toast-close:hover {
+  color: var(--fg-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.22s var(--ease-out), transform 0.22s var(--ease-out);
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(24px) scale(0.96);
 }
 </style>

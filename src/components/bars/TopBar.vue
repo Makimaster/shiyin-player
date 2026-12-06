@@ -1,140 +1,128 @@
 <script setup lang="ts">
-/**
- * 顶部栏 — 自定义标题栏 + 窗口控制
- *
- * data-tauri-drag-region: 使整个顶部栏成为窗口拖拽区域（Tauri 无边框模式）。
- * 窗口控制按钮（最小化/最大化/关闭）在 Tauri 环境生效。
- */
+import { onMounted, onUnmounted, ref } from "vue";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useSystemStore } from "@/stores/system";
-import logoSvg from "@/assets/logo.svg?raw";
+import logo from "@/assets/logo.svg?raw";
 
-const systemStore = useSystemStore();
+const props = defineProps<{ libraryOpen?: boolean; agentOpen?: boolean }>();
+const emit = defineEmits<{ library: []; agent: [] }>();
+const system = useSystemStore();
+const appWindow = isTauri() ? getCurrentWindow() : undefined;
+const maximized = ref(false);
+let stop: (() => void) | undefined;
+let disposed = false;
 
-/** 是否在 Tauri 桌面环境 */
-const isTauri = typeof window !== "undefined" && typeof (window as any).__TAURI__ !== "undefined";
-
-/** 窗口最小化 */
-function minimize() {
-  // @ts-ignore
-  window.__TAURI__?.window?.getCurrent()?.minimize();
+async function syncWindow() {
+  if (appWindow) maximized.value = await appWindow.isMaximized();
 }
 
-/** 窗口最大化/还原 */
-function toggleMaximize() {
-  // @ts-ignore
-  window.__TAURI__?.window?.getCurrent()?.toggleMaximize();
-}
+onMounted(async () => {
+  if (!appWindow) return;
+  try {
+    const unlisten = await appWindow.onResized(() => { void syncWindow().catch(() => {}); });
+    if (disposed) unlisten();
+    else stop = unlisten;
+    await syncWindow();
+  } catch { /* Window may already have closed. */ }
+});
 
-/** 关闭窗口 */
-function close() {
-  // @ts-ignore
-  window.__TAURI__?.window?.getCurrent()?.close();
+onUnmounted(() => {
+  disposed = true;
+  stop?.();
+});
+
+async function toggleMaximize() {
+  await appWindow?.toggleMaximize();
+  await syncWindow();
 }
 </script>
 
 <template>
-  <header
-    class="glass-bar flex items-center justify-between select-none"
-    data-tauri-drag-region
-  >
-    <!-- 左侧: Logo -->
-    <div class="flex items-center gap-3 pl-3">
-      <div
-        class="shiyin-logo-animated w-8 h-8 shadow-lg shadow-aurora-violet/30 overflow-hidden"
-        aria-hidden="true"
-        v-html="logoSvg"
-      />
-      <span class="font-display font-bold text-lg tracking-wider">
-        <span class="bg-gradient-to-r from-aurora-indigo to-aurora-violet bg-clip-text text-transparent">SHI</span><!--
-     --><span class="bg-gradient-to-r from-aurora-violet to-aurora-pink bg-clip-text text-transparent">YIN</span>
-      </span>
-      <span class="text-fg-muted text-[10px] uppercase tracking-[0.3em] hidden sm:inline">
-        拾音
-      </span>
-
-      <!-- 快捷键提示 -->
-      <span class="hidden lg:flex items-center gap-2 ml-2 text-[9px] text-fg-muted/30 font-mono">
-        <span title="空格 播放/暂停">␣</span>
-        <span title="左右箭头 切歌">←→</span>
-        <span title="上下箭头 音量">↑↓</span>
-        <span title="M 静音">M</span>
-      </span>
+  <header class="titlebar glass-bar">
+    <div class="bar-left" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <span class="brand-mark shiyin-logo-animated" aria-hidden="true" v-html="logo" />
+        <span class="brand-wordmark" data-tauri-drag-region>
+          <strong data-tauri-drag-region>SHIYIN</strong>
+          <small data-tauri-drag-region>拾音</small>
+        </span>
+      </div>
+      <div class="drag-space" data-tauri-drag-region />
     </div>
 
-    <!-- 中间: 模式切换 -->
-    <div class="flex items-center gap-1.5 p-0.5 rounded-lg bg-white/5 border border-white/10" data-tauri-drag-region>
+    <nav aria-label="播放模式" class="mode-switch">
+      <span class="mode-thumb" :class="{ cloud: system.mode === 'cloud' }" aria-hidden="true" />
       <button
-        :class="[
-          'px-3 py-1 text-[11px] font-display uppercase tracking-wider rounded-md transition-all',
-          systemStore.mode === 'local'
-            ? 'bg-aurora-indigo/30 text-white shadow-sm'
-            : 'text-fg-muted hover:text-fg-secondary'
-        ]"
-        @click="systemStore.setMode('local')"
+        v-for="item in (['local', 'cloud'] as const)"
+        :key="item"
+        class="mode-btn"
+        :aria-pressed="system.mode === item"
+        @click="system.setMode(item)"
       >
-        本地
-      </button>
-      <button
-        :class="[
-          'px-3 py-1 text-[11px] font-display uppercase tracking-wider rounded-md transition-all',
-          systemStore.mode === 'cloud'
-            ? 'bg-aurora-violet/30 text-white shadow-sm'
-            : 'text-fg-muted hover:text-fg-secondary'
-        ]"
-        @click="systemStore.setMode('cloud')"
-      >
-        云端
-      </button>
-    </div>
-
-    <!-- 右侧: 窗口控制 + 设置 -->
-    <div class="flex items-center gap-1 pr-1">
-      <!-- 设置按钮 -->
-      <button
-        class="w-7 h-7 flex items-center justify-center rounded-lg
-               text-fg-muted hover:text-white hover:bg-white/10 transition-colors"
-        title="设置"
-        @click="systemStore.settingsOpen = true"
-      >
-        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M19.14 12.94a7 7 0 0 0 .06-.94c0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.49.49 0 0 0 .12.61l2.03 1.58a7 7 0 0 0-.07.94c0 .32.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61L19.14 12.94zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+        <svg v-if="item === 'local'" class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5" />
+          <circle cx="8" cy="8" r="1.6" />
         </svg>
+        <svg v-else class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.5 11.8h7.3a2.4 2.4 0 0 0 .4-4.76A3.6 3.6 0 0 0 5.3 6.2 2.7 2.7 0 0 0 4.5 11.8Z" />
+        </svg>
+        <span>{{ item === 'local' ? '本地' : '云端' }}</span>
       </button>
+    </nav>
 
-      <!-- Tauri 窗口控制按钮 -->
-      <div v-if="isTauri" class="flex items-center ml-2" data-tauri-drag-region="false">
-        <!-- 最小化 -->
-        <button
-          class="w-8 h-8 flex items-center justify-center text-fg-muted
-                 hover:text-white hover:bg-white/10 transition-colors rounded-lg"
-          title="最小化"
-          @click="minimize"
-        >
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <line x1="5" y1="12" x2="19" y2="12"/>
+    <div class="bar-right" data-tauri-drag-region>
+      <div class="drag-space" data-tauri-drag-region />
+      <div class="toolbar-actions">
+        <button class="tool-btn" :aria-pressed="props.libraryOpen" title="切换曲库面板" @click="emit('library')">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" />
+            <path d="M6 2.5v11" />
+          </svg>
+          <span>曲库</span>
+        </button>
+
+        <button class="tool-btn" :aria-pressed="props.agentOpen" title="切换 AI 控制台" @click="emit('agent')">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2.2c.5 2.8 2.1 4.4 4.8 4.8-2.7.5-4.3 2.1-4.8 4.8-.5-2.7-2.1-4.3-4.8-4.8 2.7-.4 4.3-2 4.8-4.8Z" />
+            <path d="M12.5 11.5v2M11.5 12.5h2" />
+          </svg>
+          <span>AI 控制台</span>
+        </button>
+
+        <button class="tool-btn icon-label" title="设置" @click="system.settingsOpen = true">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2" />
+            <path d="M12.9 9.7a1.2 1.2 0 0 0 .24 1.32l.04.04a1.45 1.45 0 1 1-2.05 2.05l-.04-.04a1.2 1.2 0 0 0-1.32-.24 1.2 1.2 0 0 0-.73 1.1v.12a1.45 1.45 0 1 1-2.9 0v-.06a1.2 1.2 0 0 0-.78-1.1 1.2 1.2 0 0 0-1.32.24l-.04.04a1.45 1.45 0 1 1-2.05-2.05l.04-.04a1.2 1.2 0 0 0 .24-1.32 1.2 1.2 0 0 0-1.1-.73h-.12a1.45 1.45 0 1 1 0-2.9h.06a1.2 1.2 0 0 0 1.1-.78 1.2 1.2 0 0 0-.24-1.32l-.04-.04a1.45 1.45 0 1 1 2.05-2.05l.04.04a1.2 1.2 0 0 0 1.32.24h.06a1.2 1.2 0 0 0 .72-1.1v-.12a1.45 1.45 0 1 1 2.9 0v.06a1.2 1.2 0 0 0 .73 1.1 1.2 1.2 0 0 0 1.32-.24l.04-.04a1.45 1.45 0 1 1 2.05 2.05l-.04.04a1.2 1.2 0 0 0-.24 1.32v.06a1.2 1.2 0 0 0 1.1.72h.12a1.45 1.45 0 1 1 0 2.9h-.06a1.2 1.2 0 0 0-1.1.73Z" />
+          </svg>
+          <span>设置</span>
+        </button>
+      </div>
+
+      <div v-if="appWindow" class="window-actions">
+        <span class="divider" aria-hidden="true" />
+        <button class="win-btn" title="最小化" aria-label="最小化" @click="appWindow.minimize().catch(() => {})">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 8.5h8" />
           </svg>
         </button>
-        <!-- 最大化 -->
         <button
-          class="w-8 h-8 flex items-center justify-center text-fg-muted
-                 hover:text-white hover:bg-white/10 transition-colors rounded-lg"
-          title="最大化"
-          @click="toggleMaximize"
+          class="win-btn"
+          :title="maximized ? '还原' : '最大化'"
+          :aria-label="maximized ? '还原' : '最大化'"
+          @click="toggleMaximize().catch(() => {})"
         >
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <rect x="5" y="5" width="14" height="14"/>
+          <svg v-if="maximized" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="5.5" width="6.5" height="6.5" rx="1" />
+            <path d="M6 5.5V4.5a1 1 0 0 1 1-1h4.5a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1h-1" />
+          </svg>
+          <svg v-else viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="8" height="8" rx="1.2" />
           </svg>
         </button>
-        <!-- 关闭 -->
-        <button
-          class="w-8 h-8 flex items-center justify-center text-fg-muted
-                 hover:text-white hover:bg-holo-error/60 transition-colors rounded-lg"
-          title="关闭"
-          @click="close"
-        >
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <line x1="6" y1="6" x2="18" y2="18"/>
-            <line x1="18" y1="6" x2="6" y2="18"/>
+        <button class="win-btn close" title="关闭" aria-label="关闭窗口" @click="appWindow.close().catch(() => {})">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
           </svg>
         </button>
       </div>
@@ -143,9 +131,213 @@ function close() {
 </template>
 
 <style scoped>
-.shiyin-logo-animated :deep(svg) {
+.titlebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  user-select: none;
+}
+
+.bar-left,
+.bar-right {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.bar-right {
+  justify-content: flex-end;
+}
+
+.brand,
+.toolbar-actions,
+.window-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.brand {
+  gap: 8px;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.brand-mark :deep(svg) {
   width: 100%;
   height: 100%;
-  display: block;
+}
+
+.brand-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-display);
+}
+
+.brand-wordmark strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  color: var(--fg-primary);
+}
+
+.brand-wordmark small {
+  font-size: 11px;
+  font-weight: 450;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+}
+
+.drag-space {
+  align-self: stretch;
+  flex: 1;
+  min-width: 6px;
+}
+
+/* Sliding capsule mode switch — strictly centered */
+.mode-switch {
+  justify-self: center;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(6, 9, 14, 0.72);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.mode-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(74, 212, 180, 0.22) 0%, rgba(74, 212, 180, 0.12) 100%);
+  border: 1px solid var(--accent-border);
+  box-shadow: 0 2px 10px rgba(74, 212, 180, 0.14);
+  transition: transform 0.22s var(--ease-out);
+  pointer-events: none;
+}
+
+.mode-thumb.cloud {
+  transform: translateX(100%);
+}
+
+.mode-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 66px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-secondary);
+  transition: color 0.18s var(--ease-out);
+  white-space: nowrap;
+}
+
+.mode-btn:hover {
+  color: var(--fg-primary);
+}
+
+.mode-btn[aria-pressed="true"] {
+  color: var(--accent-bright);
+}
+
+/* Toolbar actions */
+.toolbar-actions {
+  gap: 4px;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg-secondary);
+  background: transparent;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease-out), color 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
+}
+
+.tool-btn:hover {
+  color: var(--fg-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tool-btn[aria-pressed="true"] {
+  color: var(--accent-soft);
+  background: var(--accent-dim);
+  border-color: rgba(74, 212, 180, 0.22);
+}
+
+.icon {
+  width: 13.5px;
+  height: 13.5px;
+  flex-shrink: 0;
+}
+
+/* Window controls */
+.window-actions {
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  margin-right: 4px;
+  background: var(--border-subtle);
+}
+
+.win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--fg-secondary);
+  background: transparent;
+  transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+
+.win-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.win-btn:hover {
+  color: var(--fg-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.win-btn.close:hover {
+  color: #fff;
+  background: #d64556;
 }
 </style>

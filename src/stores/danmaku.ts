@@ -1,93 +1,59 @@
 import { defineStore } from "pinia";
-import { ref, watch } from "vue";
-import { usePlayerStore } from "./player";
-import { getDanmaku } from "@/services/api";
+import { computed, reactive, watch } from "vue";
+import { biliDanmaku } from "@/services/bridge";
 import type { DanmakuItem } from "@/types";
+import { usePlayerStore } from "./player";
+import { useSystemStore } from "./system";
 
-/** 弹幕状态管理 */
 export const useDanmakuStore = defineStore("danmaku", () => {
-  const playerStore = usePlayerStore();
+  const player = usePlayerStore();
+  const system = useSystemStore();
 
-  // ── 状态 ──────────────────────────────────────────
-  /** 弹幕是否启用 */
-  const enabled = ref(true);
-  /** 按 bvid 缓存的弹幕数据 */
-  const cache = ref<Map<string, DanmakuItem[]>>(new Map());
-  /** 当前时间窗口内可见的弹幕 */
-  const activeItems = ref<DanmakuItem[]>([]);
-  /** 是否正在加载 */
-  const loading = ref(false);
+  const cache = reactive(new Map<string, DanmakuItem[]>());
+  const pending = reactive(new Set<string>());
+  const failed = reactive(new Set<string>());
 
-  // ── 计算属性 ──────────────────────────────────────
-  /** 当前曲目是否有弹幕 */
-  const hasDanmaku = () => {
-    const bvid = playerStore.currentTrack?.bvid;
-    return !!(bvid && cache.value.has(bvid));
-  };
+  const bvid = computed(() => player.currentTrack?.bvid ?? "");
+  const cid = computed(() => {
+    const value = player.currentTrack?.cid;
+    return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+  });
+  const cacheKey = computed(() => (bvid.value ? (cid.value ? `${bvid.value}:${cid.value}` : bvid.value) : ""));
 
-  // ── 获取弹幕 ──────────────────────────────────────
-  async function fetchDanmaku(bvid: string) {
-    if (cache.value.has(bvid)) return;
+  const items = computed(() => cache.get(cacheKey.value) ?? []);
+  const loading = computed(() => pending.has(cacheKey.value));
+  const error = computed(() => failed.has(cacheKey.value));
 
-    loading.value = true;
+  function hasDanmaku() {
+    return items.value.length > 0;
+  }
+
+  async function fetchDanmaku(id: string, partCid?: number) {
+    if (!id) return;
+    const validCid = typeof partCid === "number" && Number.isInteger(partCid) && partCid > 0 ? partCid : undefined;
+    const key = validCid ? `${id}:${validCid}` : id;
+    if (cache.has(key) || pending.has(key)) return;
+    pending.add(key);
+    failed.delete(key);
     try {
-      const res = await getDanmaku(bvid);
-      cache.value.set(bvid, res.items || []);
-      // 同步更新（Vue 3 的 Map 需要重新赋值以触发响应式）
-      cache.value = new Map(cache.value);
+      const response = await biliDanmaku(id, validCid);
+      const sorted = [...response.items].sort((a, b) => a.time - b.time);
+      cache.set(key, sorted);
     } catch {
-      // 静默失败，下次再试
+      // Non-intrusive failure state; retrying on toggle or track change.
+      failed.add(key);
     } finally {
-      loading.value = false;
+      pending.delete(key);
     }
   }
 
-  // ── 时间窗口过滤 ─────────────────────────────────
-  /** 根据当前播放进度更新可见弹幕列表 */
-  function updateVisibleItems(progress: number) {
-    const bvid = playerStore.currentTrack?.bvid;
-    if (!bvid || !enabled.value) {
-      activeItems.value = [];
-      return;
-    }
-    const items = cache.value.get(bvid);
-    if (!items || items.length === 0) {
-      activeItems.value = [];
-      return;
-    }
-
-    // 显示 progress - 0.3s 到 progress + 6s 之间的弹幕
-    const windowStart = progress - 0.3;
-    const windowEnd = progress + 6;
-
-    activeItems.value = items
-      .filter((d) => d.time >= windowStart && d.time <= windowEnd)
-      .slice(0, 30); // 最多 30 条同时显示
-  }
-
-  // ── 切换开关 ──────────────────────────────────────
-  function toggle() {
-    enabled.value = !enabled.value;
-  }
-
-  // ── 监听曲目变化 → 自动获取弹幕 ──────────────────
   watch(
-    () => playerStore.currentTrack?.bvid,
-    (bvid) => {
-      if (bvid && !cache.value.has(bvid)) {
-        fetchDanmaku(bvid);
-      }
+    [bvid, cid, () => system.danmakuEnabled],
+    ([id, partCid, enabled]) => {
+      if (enabled && id) void fetchDanmaku(id, partCid);
     },
+    { immediate: true },
   );
 
-  return {
-    enabled,
-    cache,
-    activeItems,
-    loading,
-    hasDanmaku,
-    fetchDanmaku,
-    updateVisibleItems,
-    toggle,
-  };
+  return { items, loading, error, hasDanmaku, fetchDanmaku };
 });

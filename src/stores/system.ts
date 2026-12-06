@@ -1,34 +1,31 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
-import type { AppMode } from "@/types";
+import { computed, ref } from "vue";
+import { getAppInfo, getSettings, healthCheck, saveSettings } from "@/services/bridge";
+import type { AppInfo, AppMode, HealthCheck, PublicSettingsDto, SaveSettingsInput } from "@/types";
 
-/** 全局系统状态 */
 export const useSystemStore = defineStore("system", () => {
-  const mode = ref<AppMode>("local");
-  const settingsOpen = ref(false);
-  const danmakuEnabled = ref(true);
-  const libraryRefreshToken = ref(0);
-  const onboardingHandled = ref(localStorage.getItem("shiyin.onboarding") === "done");
+  const mode = ref<AppMode>(localStorage.getItem("shiyin.mode") === "cloud" ? "cloud" : "local");
+  const appInfo = ref<AppInfo>(), health = ref<HealthCheck>(), settings = ref<PublicSettingsDto>();
+  const settingsOpen = ref(false), onboardingHandled = ref(localStorage.getItem("shiyin.onboarding") === "done");
+  const danmakuEnabled = computed(() => settings.value?.danmakuEnabled ?? true);
+  const lowPowerMode = computed(() => settings.value?.lowPowerMode ?? false);
+  function setMode(value: AppMode) { mode.value = value; localStorage.setItem("shiyin.mode", value); }
+  function toggleMode() { setMode(mode.value === "local" ? "cloud" : "local"); }
   function finishOnboarding() { onboardingHandled.value = true; localStorage.setItem("shiyin.onboarding", "done"); }
-
-  function setMode(m: AppMode) {
-    mode.value = m;
-    localStorage.setItem("shiyin.mode", m);
+  function closeSettings() { if (settingsOpen.value) finishOnboarding(); settingsOpen.value = false; }
+  async function loadSettings() { settings.value = await getSettings(); return settings.value; }
+  async function refreshHealth() { health.value = await healthCheck(); }
+  async function initialize() {
+    const results = await Promise.allSettled([getAppInfo().then((value) => { appInfo.value = value; }), loadSettings(), refreshHealth()]);
+    if (!onboardingHandled.value && settings.value && (!settings.value.aiConfigured || !settings.value.musicDir.trim())) settingsOpen.value = true;
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
   }
-
-  function toggleMode() {
-    setMode(mode.value === "local" ? "cloud" : "local");
+  async function applySettings(patch: SaveSettingsInput) {
+    settings.value = await saveSettings(patch);
+    void refreshHealth().catch(() => {});
+    return settings.value;
   }
-
-  function requestLibraryRefresh() {
-    libraryRefreshToken.value += 1;
-  }
-
-  // 从 localStorage 恢复上次模式
-  const saved = localStorage.getItem("shiyin.mode");
-  if (saved === "local" || saved === "cloud") {
-    mode.value = saved;
-  }
-
-  return { mode, settingsOpen, danmakuEnabled, libraryRefreshToken, onboardingHandled, finishOnboarding, setMode, toggleMode, requestLibraryRefresh };
+  return { mode, appInfo, health, settings, settingsOpen, onboardingHandled, danmakuEnabled, lowPowerMode,
+    setMode, toggleMode, finishOnboarding, closeSettings, loadSettings, refreshHealth, initialize, applySettings };
 });

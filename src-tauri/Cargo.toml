@@ -1,6 +1,6 @@
 [package]
 name = "shiyin-player"
-version = "0.1.0"
+version = "2.0.0-alpha.1"
 description = "拾音 Shiyin Player — 拾取声音，共鸣于心"
 authors = ["Shiyin Dev Team"]
 edition = "2021"
@@ -14,11 +14,55 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
-dirs = "6"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+rand = { version = "0.9", default-features = false, features = ["os_rng"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "process", "fs", "time"] }
+rusqlite = { version = "0.32", features = ["bundled", "functions"] }
+lofty = "0.22"
+walkdir = "2"
+trash = "5"
+notify = "8"
+notify-debouncer-mini = "0.6"
+axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+tokio-util = { version = "0.7", features = ["io", "rt"] }
+sha2 = "0.10"
+subtle = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+tempfile = "3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "gzip", "deflate"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+md-5 = "0.10"
+quick-xml = "0.37"
+eventsource-stream = "0.2"
+futures-util = "0.3"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "vendored"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

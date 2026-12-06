@@ -6,12 +6,15 @@ import { validateRelease } from "./release-preflight.mjs";
 
 const roots = [];
 
-function repoFixture(version = "1.0.0") {
+function repoFixture(version = "1.0.0", wixVersion) {
   const root = mkdtempSync(join(tmpdir(), "shiyin-release-preflight-"));
   roots.push(root);
   mkdirSync(join(root, "src-tauri"), { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
   writeFileSync(join(root, "src-tauri", "tauri.conf.json"), JSON.stringify({ version }));
+  writeFileSync(join(root, "src-tauri", "tauri.windows.conf.json"), JSON.stringify({
+    bundle: { windows: { wix: { version: wixVersion } } },
+  }));
   writeFileSync(join(root, "src-tauri", "Cargo.toml"), `[package]\nname = "shiyin-player"\nversion = "${version}"\n\n[dependencies.example]\nversion = "0.1.0"\n`);
   return root;
 }
@@ -48,7 +51,29 @@ describe("release preflight", () => {
   });
 
   it("accepts a prerelease tag when all three versions match exactly", () => {
-    expect(validateRelease({ rootDir: repoFixture("2.0.0-alpha.1"), tag: "v2.0.0-alpha.1" })).toMatchObject({ version: "2.0.0-alpha.1" });
+    expect(validateRelease({ rootDir: repoFixture("2.0.0-alpha.1", "2.0.0.1"), tag: "v2.0.0-alpha.1" })).toMatchObject({ version: "2.0.0-alpha.1" });
+  });
+
+  it.each(["2.0.0.9", "2.0.0.65535"])("accepts prerelease WiX revision %s", (wixVersion) => {
+    const tag = "v2.0.0-rc.2";
+    expect(() => validateRelease({ rootDir: repoFixture(tag.slice(1), wixVersion), tag })).not.toThrow();
+  });
+
+  it.each([undefined, null, 2, "2.0.0", "2.0.0.0", "2.0.0.-1", "2.0.0.65536", "2.0.1.1", "2.0.0.1.2", "2.0.0.1\n"])("rejects invalid prerelease WiX version %s", (wixVersion) => {
+    const tag = "v2.0.0-alpha.1";
+    expect(() => validateRelease({ rootDir: repoFixture(tag.slice(1), wixVersion), tag })).toThrow(/wix\.version/);
+  });
+
+  it.each([undefined, "2.0.0", "2.0.0.0"])("accepts stable WiX version %s", (wixVersion) => {
+    expect(() => validateRelease({ rootDir: repoFixture("2.0.0", wixVersion), tag: "v2.0.0" })).not.toThrow();
+  });
+
+  it.each([null, "2.0.0.1", "2.1.0", "2.0.0-alpha.1"])("rejects invalid stable WiX version %s", (wixVersion) => {
+    expect(() => validateRelease({ rootDir: repoFixture("2.0.0", wixVersion), tag: "v2.0.0" })).toThrow(/wix\.version/);
+  });
+
+  it("rejects a tag outside the MSI major/minor/build limits", () => {
+    expect(() => validateRelease({ rootDir: repoFixture("256.0.0"), tag: "v256.0.0" })).toThrow(/wix\.version/);
   });
 
   it.each(["2.0.0", "v2", "v02.0.0", "v2.0.0-alpha.01", "v2.0.0-"])("rejects malformed tag %s", (tag) => {

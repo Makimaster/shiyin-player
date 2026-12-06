@@ -27,9 +27,10 @@ describe("Tauri bundle config", () => {
   it("uses a frameless main window with minimum dimensions and explicit control permissions", () => {
     const mainWindow = tauriConfig.app.windows.find((window) => window.label === "main");
 
-    expect(mainWindow).toMatchObject({ decorations: false, minWidth: 960, minHeight: 640 });
+    expect(mainWindow).toMatchObject({ decorations: false, width: 1120, height: 700, minWidth: 880, minHeight: 580 });
     expect(capabilities.windows).toEqual(["main"]);
     expect(capabilities.permissions).toEqual(expect.arrayContaining([
+      "core:event:default",
       "core:window:allow-minimize",
       "core:window:allow-toggle-maximize",
       "core:window:allow-close",

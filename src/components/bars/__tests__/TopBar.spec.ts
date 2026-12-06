@@ -1,34 +1,33 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
-import { describe, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import TopBar from "../TopBar.vue";
-
-describe("TopBar", () => {
-  it("renders the animated SVG logo inline", () => {
-    const wrapper = mount(TopBar, {
-      global: {
-        plugins: [createPinia()],
-      },
-    });
-
-    const logo = wrapper.get(".shiyin-logo-animated");
-
-    expect(logo.find("svg").exists()).toBe(true);
-    expect(logo.find("animate").exists()).toBe(true);
-  });
-
-  it("uses the larger transparent brand mark", () => {
-    const wrapper = mount(TopBar, {
-      global: {
-        plugins: [createPinia()],
-      },
-    });
-
-    const logoSvg = wrapper.get(".shiyin-logo-animated").html();
-
-    expect(wrapper.get(".shiyin-logo-animated").classes()).toContain("w-8");
-    expect(wrapper.get(".font-display").classes()).toContain("text-lg");
-    expect(logoSvg).not.toContain('fill="#060a14"');
-    expect(logoSvg).toContain('font-size="48"');
-  });
+const mock = vi.hoisted(() => ({ desktop: false, isMaximized: vi.fn(), minimize: vi.fn(), close: vi.fn(), toggleMaximize: vi.fn(), onResized: vi.fn() }));
+vi.mock("@tauri-apps/api/core", async (original) => ({ ...await original<typeof import("@tauri-apps/api/core")>(), isTauri: () => mock.desktop }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => mock }));
+beforeEach(() => { vi.clearAllMocks(); mock.desktop = false; });
+it("renders the brand and drag regions in the browser without native controls", () => {
+  const wrapper = mount(TopBar, { global: { plugins: [createPinia()] } });
+  expect(wrapper.find(".shiyin-logo-animated svg animate").exists()).toBe(true);
+  expect(wrapper.findAll("[data-tauri-drag-region]").length).toBeGreaterThan(1);
+  expect(wrapper.find(".window-actions").exists()).toBe(false);
+  wrapper.unmount();
+});
+it("uses the native window controls and updates the restore label", async () => {
+  mock.desktop = true;
+  const unlisten = vi.fn();
+  mock.onResized.mockResolvedValue(unlisten);
+  mock.isMaximized.mockResolvedValue(false);
+  mock.minimize.mockResolvedValue(undefined);
+  mock.close.mockResolvedValue(undefined);
+  mock.toggleMaximize.mockImplementation(async () => { mock.isMaximized.mockResolvedValue(true); });
+  const wrapper = mount(TopBar, { global: { plugins: [createPinia()] } });
+  await flushPromises();
+  await wrapper.get('button[aria-label="最小化"]').trigger("click");
+  await wrapper.get('button[aria-label="最大化"]').trigger("click");
+  await flushPromises();
+  expect(wrapper.find('button[aria-label="还原"]').exists()).toBe(true);
+  await wrapper.get('button[aria-label="关闭窗口"]').trigger("click");
+  expect(mock.minimize).toHaveBeenCalledOnce(); expect(mock.close).toHaveBeenCalledOnce();
+  wrapper.unmount(); expect(unlisten).toHaveBeenCalledOnce();
 });

@@ -41,6 +41,8 @@ export default defineConfig({
   },
   envPrefix: ["VITE_", "TAURI_"],
   build: {
+    // The desktop CSP allows fonts served by the app's origin.
+    assetsInlineLimit: (filePath) => /\.woff2?$/i.test(filePath) ? false : undefined,
     target: ["es2022", "chrome124", "safari17"],
   },
 });

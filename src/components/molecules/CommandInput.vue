@@ -1,24 +1,14 @@
 <script setup lang="ts">
-/**
- * 终端风格命令输入框
- *
- * ▸ 提示符 + 原生光标 + 自适应高度
- * Enter 提交，Shift+Enter 换行
- * busy 时显示取消按钮而非发送按钮
- */
 import { ref, computed, nextTick } from "vue";
 
 const props = withDefaults(defineProps<{
-  /** 是否禁用输入 */
   disabled?: boolean;
-  /** 是否正在等待 AI 响应 */
   busy?: boolean;
-  /** 占位文本 */
   placeholder?: string;
 }>(), {
   disabled: false,
   busy: false,
-  placeholder: "输入消息... (Enter 发送, Shift+Enter 换行)",
+  placeholder: "输入消息… (Enter 发送, Shift+Enter 换行)",
 });
 
 const emit = defineEmits<{
@@ -28,21 +18,17 @@ const emit = defineEmits<{
 
 const text = ref("");
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
-
-/** 是否为空 */
 const isEmpty = computed(() => !text.value.trim());
 
-/** 自动调整高度 */
 function autoResize() {
   nextTick(() => {
     const el = textareaRef.value;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = Math.min(el.scrollHeight, 160) + "px";
+    el.style.height = Math.min(el.scrollHeight, 136) + "px";
   });
 }
 
-/** 处理键盘事件 */
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
@@ -50,16 +36,14 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-/** 提交消息 */
 function submit() {
   const content = text.value.trim();
-  if (!content || props.disabled) return;
+  if (!content || props.disabled || props.busy) return;
   emit("submit", content);
   text.value = "";
   nextTick(autoResize);
 }
 
-/** 聚焦输入框 */
 function focus() {
   textareaRef.value?.focus();
 }
@@ -68,61 +52,127 @@ defineExpose({ focus });
 </script>
 
 <template>
-  <div
-    class="flex items-end gap-2 glass-input cursor-text"
-    @click="focus"
-  >
-    <!-- ▸ 提示符 -->
-    <span class="text-holo-mint font-mono text-sm flex-shrink-0 pb-1.5 select-none">▸</span>
+  <div class="cmd-box glass-input" @click="focus">
+    <textarea
+      ref="textareaRef"
+      v-model="text"
+      class="cmd-textarea thin-scroll"
+      :class="{ 'is-disabled': disabled }"
+      :disabled="disabled || busy"
+      :placeholder="placeholder"
+      rows="1"
+      style="caret-color: var(--accent)"
+      @input="autoResize"
+      @keydown="onKeydown"
+    />
 
-    <!-- 输入区域 -->
-    <div class="flex-1 relative min-h-[28px]">
-      <textarea
-        ref="textareaRef"
-        v-model="text"
-        class="w-full bg-transparent text-sm text-fg-primary outline-none
-               placeholder:text-fg-muted/50 resize-none py-1.5 leading-relaxed
-               block"
-        :class="{ 'opacity-50': disabled }"
-        :disabled="disabled || busy"
-        :placeholder="placeholder"
-        rows="1"
-        style="caret-color: var(--color-holo-mint)"
-        @input="autoResize"
-        @keydown="onKeydown"
-      />
-    </div>
-
-    <!-- 操作按钮 -->
-    <div class="flex items-center gap-1 pb-1 flex-shrink-0">
-      <!-- 取消按钮（busy 时） -->
+    <div class="cmd-actions">
       <button
         v-if="busy"
-        class="w-8 h-8 flex items-center justify-center rounded-lg
-               text-holo-error hover:bg-white/10 transition-colors"
-        title="停止"
+        type="button"
+        class="action-btn stop"
+        title="停止生成"
+        aria-label="停止生成"
         @click.stop="emit('cancel')"
       >
-        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M6 6h12v12H6z"/>
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="4" y="4" width="8" height="8" rx="1.6" />
         </svg>
       </button>
 
-      <!-- 发送按钮 -->
       <button
         v-else
-        class="w-8 h-8 flex items-center justify-center rounded-lg
-               transition-all"
-        :class="isEmpty
-          ? 'text-fg-muted/40 cursor-default'
-          : 'bg-gradient-to-r from-aurora-indigo to-aurora-violet text-white shadow-lg shadow-aurora-violet/30 hover:from-aurora-violet hover:to-aurora-pink'"
-        :disabled="isEmpty"
+        type="button"
+        class="action-btn send"
+        :class="{ ready: !isEmpty && !disabled }"
+        :disabled="isEmpty || disabled"
+        title="发送"
+        aria-label="发送消息"
         @click.stop="submit"
       >
-        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 12.5V3.5M4.5 7 8 3.5 11.5 7" />
         </svg>
       </button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.cmd-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 11px;
+  border-radius: 11px;
+  cursor: text;
+}
+
+.cmd-textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  padding: 3px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-primary);
+}
+
+.cmd-textarea::placeholder {
+  color: var(--fg-muted);
+}
+
+.cmd-textarea.is-disabled {
+  opacity: 0.5;
+}
+
+.cmd-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out), transform 0.12s var(--ease-out);
+}
+
+.action-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.action-btn.send {
+  color: var(--fg-muted);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.action-btn.send.ready {
+  color: var(--accent-fg);
+  background: var(--accent);
+  box-shadow: 0 2px 10px rgba(74, 212, 180, 0.28);
+}
+
+.action-btn.send.ready:hover {
+  background: var(--accent-soft);
+}
+
+.action-btn.stop {
+  color: var(--color-danger);
+  background: var(--color-danger-dim);
+  border: 1px solid rgba(240, 113, 120, 0.3);
+}
+
+.action-btn.stop:hover {
+  background: rgba(240, 113, 120, 0.24);
+}
+</style>

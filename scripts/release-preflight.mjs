@@ -11,6 +11,26 @@ function jsonFile(path) {
   catch (error) { throw new Error(`Invalid JSON in ${path}: ${error.message}`); }
 }
 
+function validateWixVersion(root, base, prerelease) {
+  const file = "src-tauri/tauri.windows.conf.json";
+  const version = jsonFile(join(root, file)).bundle?.windows?.wix?.version;
+  const field = `${file} bundle.windows.wix.version`;
+  const [major, minor, patch] = base.split(".").map(Number);
+  if (major > 255 || minor > 255 || patch > 65535) {
+    throw new Error(`${field}: ${base} exceeds MSI limits (255.255.65535)`);
+  }
+  if (!prerelease) {
+    if (version === undefined || version === base || version === `${base}.0`) return;
+    throw new Error(`${field} must be omitted, ${base}, or ${base}.0 for a stable tag`);
+  }
+  const parts = typeof version === "string" ? version.split(".") : [];
+  const revision = parts[3];
+  if (parts.length !== 4 || parts.slice(0, 3).join(".") !== base || !revision ||
+      /\D/.test(revision) || Number(revision) < 1 || Number(revision) > 65535) {
+    throw new Error(`${field} must be ${base}.N with N in 1..65535 for a prerelease tag`);
+  }
+}
+
 function cargoPackageVersion(path) {
   const manifest = readFileSync(path, "utf8");
   const [, packageTable] = manifest.split(/^\s*\[package\]\s*(?:#.*)?$/m, 2);
@@ -39,6 +59,7 @@ export function validateRelease({ rootDir = process.cwd(), tag = process.env.GIT
     const actual = file.endsWith(".toml") ? cargoPackageVersion(path) : jsonFile(path).version;
     if (actual !== version) throw new Error(`${file} version ${actual ?? "missing"} does not match ${version}`);
   }
+  validateWixVersion(rootDir, match.slice(1, 4).join("."), Boolean(match[4]));
   if (signed) {
     if (!env.TAURI_UPDATER_PUBLIC_KEY) throw new Error("TAURI_UPDATER_PUBLIC_KEY is required");
     if (!env.TAURI_SIGNING_PRIVATE_KEY) throw new Error("TAURI_SIGNING_PRIVATE_KEY is required");

@@ -19,11 +19,11 @@
     "@fontsource/jetbrains-mono": "^5.2.7",
     "@fontsource/press-start-2p": "^5.2.7",
     "@fontsource/space-grotesk": "^5.2.7",
+    "@tauri-apps/api": "2.11.1",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-updater": "^2.10.1",
-    "@vueuse/core": "^11.3.0",
     "pinia": "^2.3.0",
-    "vue": "^3.5.13"
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -34,8 +34,8 @@
     "jsdom": "^29.1.1",
     "tailwindcss": "^4.0.0",
     "typescript": "~5.6.0",
-    "vite": "^6.0.0",
-    "vitest": "^3.2.6",
-    "vue-tsc": "^2.2.0"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.4.0"
   }
 }

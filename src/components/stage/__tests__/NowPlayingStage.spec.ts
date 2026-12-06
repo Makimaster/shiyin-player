@@ -1,45 +1,57 @@
-import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { mount, flushPromises } from "@vue/test-utils";
 import NowPlayingStage from "../NowPlayingStage.vue";
+import { mockBridge, media, track } from "@/__tests__/bridgeFixtures";
+import { resetBridgeAdapter } from "@/services/bridge";
+import { initMediaUrls, resetMediaUrls } from "@/services/mediaUrl";
 import { usePlayerStore } from "@/stores/player";
-import { useDanmakuStore } from "@/stores/danmaku";
 
-describe("NowPlayingStage", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
+beforeEach(() => {
+  localStorage.clear();
+});
 
-  it("shows the current track cover and danmaku loading state", async () => {
-    const wrapper = mount(NowPlayingStage);
-    const playerStore = usePlayerStore();
-    const danmakuStore = useDanmakuStore();
-    playerStore.currentTrack = {
-      id: "bili_BV_TEST",
-      title: "在线歌曲",
-      author: "歌手",
-      duration: 180,
-      cover: "https://example.com/cover.jpg",
-      ext: ".mp4",
-      url: "/api/bili/audio?bvid=BV_TEST",
-      bvid: "BV_TEST",
-      subdir: "",
-      size: 0,
-      source: "bili",
-      addedAt: "2026-06-22T00:00:00.000Z",
-    };
-    danmakuStore.loading = true;
-    await nextTick();
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetBridgeAdapter();
+  resetMediaUrls();
+  localStorage.clear();
+});
 
-    expect(wrapper.get(".now-playing-stage").text()).toContain("在线歌曲");
-    expect(wrapper.get(".now-playing-stage").text()).toContain("弹幕加载中");
-    expect(wrapper.get("img").attributes("src")).toBe("https://example.com/cover.jpg");
-  });
+it("shows the authenticated cover and async danmaku readiness", async () => {
+  const pinia = createPinia(); setActivePinia(pinia);
+  mockBridge((name) => name === "get_media_server_info" ? media : { items: [{ time: 0, text: "你好" }] });
+  await initMediaUrls(); usePlayerStore().currentTrack = track;
+  const wrapper = mount(NowPlayingStage, { global: { plugins: [pinia] } });
+  expect(wrapper.get("img").attributes("src")).toContain(`/media/cover/${track.coverKey}?token=`);
+  await flushPromises(); expect(wrapper.text()).toContain("弹幕已就绪"); wrapper.unmount();
+});
 
-  it("stays hidden before a track is selected", () => {
-    const wrapper = mount(NowPlayingStage);
+it("renders the disc/MV switcher for bvid tracks and hides it for non-bvid tracks", async () => {
+  const pinia = createPinia(); setActivePinia(pinia);
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  mockBridge((name) => name === "get_media_server_info" ? media : { items: [] });
+  await initMediaUrls();
 
-    expect(wrapper.find(".now-playing-stage").exists()).toBe(false);
-  });
+  const player = usePlayerStore();
+  player.playTrack(track);
+  const wrapper = mount(NowPlayingStage, { global: { plugins: [pinia] } });
+
+  expect(wrapper.find('[data-stage-mode="disc"]').exists()).toBe(true);
+  expect(wrapper.find('[data-stage-mode="video"]').exists()).toBe(true);
+  expect(wrapper.find("video").exists()).toBe(false);
+
+  await wrapper.get('[data-stage-mode="video"]').trigger("click");
+  expect(player.stageMode).toBe("video");
+  expect(wrapper.find("video").exists()).toBe(true);
+  expect(wrapper.get("video").attributes("src")).toContain(`/media/bili-video/${track.bvid}?token=`);
+
+  player.playTrack({ ...track, id: "no-bvid", bvid: "" });
+  await flushPromises();
+  expect(player.stageMode).toBe("disc");
+  expect(wrapper.find('[data-stage-mode="video"]').exists()).toBe(false);
+  expect(wrapper.find("video").exists()).toBe(false);
+  wrapper.unmount();
 });

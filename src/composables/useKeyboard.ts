@@ -20,10 +20,11 @@ export function useKeyboard() {
   const systemStore = useSystemStore();
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.code === "Escape" && systemStore.settingsOpen) { systemStore.closeSettings(); return; }
     // 输入框内不处理快捷键
     const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
     const isEditable = (e.target as HTMLElement)?.getAttribute?.("contenteditable") === "true";
-    if (tag === "input" || tag === "textarea" || isEditable) return;
+    if (tag === "input" || tag === "textarea" || tag === "select" || isEditable || (tag === "button" && e.code === "Space")) return;
 
     switch (e.code) {
       case "Space":
@@ -58,9 +59,6 @@ export function useKeyboard() {
         if (!e.ctrlKey && !e.metaKey) {
           playerStore.toggleMute();
         }
-        break;
-      case "Escape":
-        systemStore.settingsOpen = false;
         break;
     }
   }
